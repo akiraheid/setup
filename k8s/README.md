@@ -8,11 +8,11 @@
 
 To install K3s as the first node in a cluster
 
-    ./install_k3s.sh server --token xxx --cluster-init
+    ./install_server.sh --token xxx --cluster-init
 
 To install K3s as an agent joining an existing cluster
 
-    ./install_k3s.sh agent --token xxx --server https://example.com:6443
+    ./install_agent.sh --token xxx --server https://example.com:6443
 
 ## Install K8s resources
 
