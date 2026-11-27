@@ -21,8 +21,11 @@ load_service() {
 info "Installing Ollama..."
 load_service ollama
 
-info "Installing Open WebUI Computer..."
-load_service opencomputer
+info "Installing OpenWebUI..."
+load_service openwebui
+
+info "Installing OpenWebUI Terminal..."
+load_service openwebui-terminal
 
 info "Installing Kokoro..."
 load_service kokoro

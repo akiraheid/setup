@@ -28,27 +28,44 @@ podman create --name ollama \
 podman generate systemd --new --name ollama > "ollama.service"
 podman rm ollama
 
+# Settings recommended by OpenWebUI
+# https://docs.openwebui.com/getting-started/essentials
+# ENABLE_MEMORY_SYSTEM_CONTEXT=false to turn off automatic injection every chat
 echo "Generate Open WebUI Computer systemd unit file..."
-name=opencomputer
-skills_dir=${HOME}/Documents/opencomputer/skills
-data_dir=${HOME}/Documents/opencomputer/data
-readonly_dir=${HOME}/Documents/opencomputer/readonly
-workspace_dir=${HOME}/Documents/opencomputer/workspace
-mkdir -p "${data_dir}" "${readonly_dir}" "${skills_dir}" "${workspace_dir}"
+name=openwebui
 podman create --name "${name}" \
 	--cpus=2 \
+	-e "ENABLE_AUTOCOMPLETE_GENERATION=False" \
+	-e "ENABLE_FOLLOW_UP_GENERATION=False" \
+	-e "ENABLE_KB_EXEC=True" \
+	-e "ENABLE_MEMORY_SYSTEM_CONTEXT=false" \
+	-e "ENABLE_TAGS_GENERATION=False" \
+	-e "ENABLE_TEXT_COMPACTION=True" \
+	-e "ENABLE_TITLE_GENERATION=False" \
+	-e "OLLAMA_BASE_URL=http://host.containers.internal:11434" \
+	-e "WEB_SEARCH_ENGINE=duckduckgo" \
+	-e "WEBUI_SECRET_KEY=your-secret-key" \
 	--memory=1g \
 	--memory-reservation=500m \
-	-p "8084:8000" \
+	-p "8080:8080" \
 	--replace \
-	--userns=keep-id \
-	--user="$(id -u):$(id -g)" \
-	-v "${data_dir}:/data:rw" \
-	-v "${readonly_dir}:/readonly:ro" \
-	-v "${skills_dir}:/home/cptr/.agents/skills:rw" \
-	-v "${workspace_dir}:/workspace:rw" \
-	-w "/workspace" \
-	docker.io/akiraheid/openwebui-computer:0.0.1
+	-v "openwebui-data:/app/backend/data:rw" \
+	ghcr.io/open-webui/open-webui:v0.13.4
+
+podman generate systemd --new --name "${name}" > "${name}.service"
+podman rm "${name}"
+
+echo "Generate Open WebUI Terminal systemd unit file..."
+name=openwebui-terminal
+podman create --name "${name}" \
+	--cpus=2 \
+	-e "OPEN_TERMINAL_API_KEY=your-secret-key" \
+	--memory=2g \
+	--memory-reservation=500m \
+	-p "8081:8000" \
+	--replace \
+	-v "openwebui-terminal-user:/home/user:rw" \
+	ghcr.io/open-webui/open-terminal:0.18.7
 
 podman generate systemd --new --name "${name}" > "${name}.service"
 podman rm "${name}"
