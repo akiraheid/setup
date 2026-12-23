@@ -1,0 +1,83 @@
+#!/bin/sh
+# /etc/NetworkManager/dispatcher.d/90-wg-mesh-bypass
+#
+# Keeps the mesh outer tunnel (wg0 -> VPS) out of any routing-based VPN
+# tunnel on this machine. VPN clients commonly steer traffic by installing
+# a default route over their tunnel interface or a blackhole default route
+# (kill switch). A /32 host route for the VPS public endpoint via the
+# physical uplink wins on longest-prefix match; an explicit policy rule at
+# priority 120 guarantees the pin is honoured even when the VPN's own
+# lookup rule would otherwise be consulted first.
+#
+# Design notes:
+#   - Gateway discovery is structural, not name-based: the first default
+#     route WITH a "via" gateway is taken as the uplink. VPN tunnel
+#     defaults ("default dev <tun>"), blackhole dummies and most
+#     point-to-point links have no "via" and are thereby excluded --
+#     no ignore-list of interface names to maintain.
+#   - Runs on every NM event; delete-then-add makes each run idempotent
+#     regardless of event ordering (VPN connected before or after us).
+#   - The ip rule only needs re-establishing after boot; the /32 route is
+#     what the kernel deletes whenever its device goes down.
+#   - Endpoint comes from the node registry (/etc/wireguard/registry/
+#     vps.env, written by 'mesh.sh node import'). Nothing is hardcoded.
+#
+# KNOWN FAILURE CASES (where to look when handshakes are stale on the
+# node but the VPS is fine -- check in this order):
+#   1. Event never fired (resume-from-suspend, unmanaged interface,
+#      dispatcher hiccup): the /32 pin is simply missing.
+#      Look at: ip rule show            (rule "to <VPS>/32" present?)
+#               ip route get <VPS>      (goes out the LAN interface?)
+#   2. Pin exists but points at a dead gateway (DHCP renew changed the
+#      gateway without a link flap, same-SSID roam to another AP whose
+#      gateway IP is different, old gateway IP reassigned).
+#      Look at: ip route show <VPS>/32   (via the CURRENT network's gw?)
+#               ping <gateway>           (does the pinned gw answer ARP?)
+#      A pin to a dead gateway drops packets LOCALLY; the fallback route
+#      never engages because the route technically exists.
+#   3. Proton (or any VPN) connected during a roam WITHOUT the pin in
+#      place: handshake may complete THROUGH the VPN tunnel (WireGuard
+#      accepts handshakes from any source IP). Symptom: wg show shows a
+#      fresh handshake, but data (MTU 1420) is double-encapsulated and
+#      the inner layer is flaky or dead.
+#      Look at: wg show wg0            (fresh handshake?)
+#               ip route get <VPS>     (went via the LAN iface or the VPN?)
+#               ping -s 1300 10.222.0.1 (large inner packets blackholed?)
+#   Recovery in all three cases: fix the uplink, then re-run this script
+#   manually with any NM event or bounce wg0 (wg-quick down wg0 && up).
+#
+# Requirements: root-owned, executable, not writable by group or other.
+
+VPS_ENV=/etc/wireguard/registry/vps.env
+LOG_TAG=mesh-bypass
+RULE_PRIO=120
+
+[ -r "$VPS_ENV" ] || exit 0
+
+# VPS public IPv4, stored by 'mesh.sh node import' (vps-enroll blob)
+VPS_IP=$(grep -E '^pub_ip=' "$VPS_ENV" 2>/dev/null | head -n1 | cut -d= -f2-)
+printf '%s\n' "$VPS_IP" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || exit 0
+
+# First default route that has a "dhcp" gateway. Tunnel/kill-switch/blackhole
+# defaults lack a dhcp and are skipped structurally.
+LINE=$(ip -4 route show default 2>/dev/null | awk '/ dhcp /{print; exit}')
+[ -n "$LINE" ] || exit 0
+GW=$(printf '%s\n' "$LINE" | awk '{print $3}')
+DEV=$(printf '%s\n' "$LINE" | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')
+[ -n "$GW" ] && [ -n "$DEV" ] || exit 0
+
+# /32 host route: pin via the uplink. replace = idempotent, converges from
+# any event ordering.
+ip -4 route replace "$VPS_IP/32" via "$GW" dev "$DEV" 2>/dev/null || \
+    logger -t "$LOG_TAG" -p warning "failed to pin $VPS_IP/32 via $GW dev $DEV"
+
+# Policy rule: destination VPS/32 -> main table. Priority 120 sits above
+# the kernel band (only prio 0 is truly reserved) and below the priorities
+# mainstream VPN clients use (typically thousands), so the pin is consulted
+# first. Delete-then-add keeps it re-fresh even after a reboot that lost it.
+ip -4 rule del to "$VPS_IP/32" lookup main priority "$RULE_PRIO" 2>/dev/null || true
+ip -4 rule add to "$VPS_IP/32" lookup main priority "$RULE_PRIO" 2>/dev/null || \
+    logger -t "$LOG_TAG" -p warning "failed to add ip rule for $VPS_IP"
+
+exit 0
+
