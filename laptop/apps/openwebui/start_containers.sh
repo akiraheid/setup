@@ -100,7 +100,7 @@ podman create --name "${name}" \
 	-p "127.0.0.1:8080:8080" \
 	--replace \
 	-v "openwebui-data:/app/backend/data:rw" \
-	ghcr.io/open-webui/open-webui:v0.13.4
+	ghcr.io/open-webui/open-webui:v0.14.3
 
 podman generate systemd --new --name "${name}" > "${name}.service"
 podman rm "${name}"
