@@ -185,10 +185,10 @@ EOF
 main() {
 	# No arguments
 
-	#generate_ca_cert
-	#generate_server_cert
-	#generate_phone_cert
-	#start_containers
+	generate_ca_cert
+	generate_server_cert
+	generate_phone_cert
+	start_containers
 	install_reverse_tunnel
 }
 
