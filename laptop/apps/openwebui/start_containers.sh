@@ -84,6 +84,8 @@ name=openwebui
 podman create --name "${name}" \
 	--cpus=2 \
 	-e "AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT=120" \
+	-e "AUDIO_TTS_OPENAI_API_BASE_URL=http://kokoro:8880/v1" \
+	-e "AUDIO_TTS_OPENAI_API_KEY=not-necessary" \
 	-e "ENABLE_AUTOCOMPLETE_GENERATION=False" \
 	-e "ENABLE_FOLLOW_UP_GENERATION=False" \
 	-e "ENABLE_KB_EXEC=True" \
