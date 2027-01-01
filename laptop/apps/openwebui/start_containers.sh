@@ -164,6 +164,7 @@ for u in $units; do
 	# The generated units embed the secrets as -e arguments, so keep them
 	# owner-readable only.
 	install -m 600 "${u}.service" "${UNIT_DIR}/${u}.service"
+	rm "${u}.service"
 done
 
 systemctl --user daemon-reload
