@@ -77,10 +77,13 @@ podman rm ollama
 # Settings recommended by OpenWebUI
 # https://docs.openwebui.com/getting-started/essentials
 # ENABLE_MEMORY_SYSTEM_CONTEXT=false to turn off automatic injection every chat
+# AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT to cause messages to timeout if Ollama
+# hasn't responded
 echo "Generate Open WebUI Computer systemd unit file..."
 name=openwebui
 podman create --name "${name}" \
 	--cpus=2 \
+	-e "AIOHTTP_CLIENT_STREAM_IDLE_TIMEOUT=120" \
 	-e "ENABLE_AUTOCOMPLETE_GENERATION=False" \
 	-e "ENABLE_FOLLOW_UP_GENERATION=False" \
 	-e "ENABLE_KB_EXEC=True" \
