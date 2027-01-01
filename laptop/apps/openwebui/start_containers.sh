@@ -69,7 +69,7 @@ podman create --name ollama \
 	--network "owui-ollama" \
 	--replace \
 	-v "ollama-data:/root/.ollama:rw" \
-	docker.io/ollama/ollama:0.40.15-rocm
+	docker.io/ollama/ollama:0.40.26-rocm
 
 podman generate systemd --new --name ollama > "ollama.service"
 podman rm ollama
