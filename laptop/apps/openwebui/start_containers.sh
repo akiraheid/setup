@@ -118,7 +118,7 @@ podman create --name "${name}" \
 	--network "owui-terminal" \
 	--replace \
 	-v "openwebui-terminal-user:/home/user:rw" \
-	ghcr.io/open-webui/open-terminal:0.18.7
+	ghcr.io/open-webui/open-terminal:0.19.4
 
 podman generate systemd --new --name "${name}" > "${name}.service"
 podman rm "${name}"
