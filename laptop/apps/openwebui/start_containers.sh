@@ -133,7 +133,7 @@ podman create --name "${name}" \
 	--memory-reservation=500m \
 	--network "owui-kokoro" \
 	--replace \
-	ghcr.io/remsky/kokoro-fastapi-cpu:v0.5.0
+	ghcr.io/remsky/kokoro-fastapi-cpu:v0.12.0
 
 podman generate systemd --new --name "${name}" > "${name}.service"
 podman rm "${name}"
